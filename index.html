@@ -1,0 +1,2224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TicketOS — B2B Support Tracker</title>
+  
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  
+  <style>
+    /* ═══════════════════════════════════════════════════════════════
+       CSS VARIABLES & THEME
+    ═══════════════════════════════════════════════════════════════ */
+    :root {
+      --bg-primary: #0f1117;
+      --bg-secondary: #151a24;
+      --bg-tertiary: #1c2230;
+      --bg-card: rgba(28, 34, 48, 0.85);
+      --bg-glass: rgba(21, 26, 36, 0.7);
+      
+      --border-subtle: rgba(0, 210, 255, 0.1);
+      --border-default: rgba(0, 210, 255, 0.18);
+      --border-strong: rgba(0, 210, 255, 0.3);
+      
+      --accent: #00d2ff;
+      --accent-dim: #00a8cc;
+      --accent-glow: rgba(0, 210, 255, 0.15);
+      
+      --text-primary: #e8ecf2;
+      --text-secondary: #8a94a8;
+      --text-muted: #4a5568;
+      
+      --shadow: 0 4px 24px rgba(0, 0, 0, 0.5);
+      --shadow-hover: 0 8px 32px rgba(0, 210, 255, 0.12);
+      --shadow-card: 0 2px 12px rgba(0, 0, 0, 0.3);
+      
+      --radius: 10px;
+      --radius-sm: 6px;
+      --radius-full: 99px;
+      
+      --font-mono: 'DM Mono', monospace;
+      --font-sans: 'DM Sans', sans-serif;
+      
+      --col-low: #4ade80;
+      --col-medium: #facc15;
+      --col-high: #fb923c;
+      --col-critical: #f87171;
+    }
+
+    /* ═══════════════════════════════════════════════════════════════
+       RESET & BASE
+    ═══════════════════════════════════════════════════════════════ */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      font-family: var(--font-sans);
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      overflow-x: hidden;
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: var(--bg-secondary);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--bg-tertiary);
+      border-radius: var(--radius-full);
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--accent-dim);
+    }
+
+    /* ═══════════════════════════════════════════════════════════════
+       NAVBAR
+    ═══════════════════════════════════════════════════════════════ */
+    .navbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 0 24px;
+      height: 60px;
+      background: rgba(15, 17, 23, 0.95);
+      border-bottom: 1px solid var(--border-subtle);
+      backdrop-filter: blur(16px);
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .logo-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, var(--accent), #006aff);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+    }
+
+    .logo-text {
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 500;
+      color: var(--accent);
+      letter-spacing: -0.5px;
+      border: none;
+      background: transparent;
+      outline: none;
+      cursor: pointer;
+      padding: 2px 4px;
+      border-radius: 4px;
+      transition: background 0.2s;
+    }
+    .logo-text:hover, .logo-text:focus {
+      background: var(--bg-tertiary);
+    }
+
+    .nav-stats {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .stat-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border-subtle);
+      padding: 4px 12px;
+      border-radius: var(--radius-full);
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .stat-pill .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+    }
+
+    .stat-pill strong {
+      color: var(--text-primary);
+      font-weight: 500;
+    }
+
+    .nav-spacer {
+      flex: 1;
+    }
+
+    .search-wrap {
+      position: relative;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      font-size: 12px;
+      pointer-events: none;
+    }
+
+    .search-bar {
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 8px 12px 8px 36px;
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      outline: none;
+      width: 180px;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .search-bar:focus {
+      border-color: var(--accent-dim);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    .search-bar::placeholder {
+      color: var(--text-muted);
+    }
+
+    .btn-new-section {
+      background: linear-gradient(135deg, var(--accent), #0077ff);
+      color: #000;
+      border: none;
+      border-radius: var(--radius-sm);
+      padding: 8px 16px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: opacity 0.2s, box-shadow 0.2s;
+    }
+
+    .btn-new-section:hover {
+      opacity: 0.9;
+      box-shadow: 0 0 20px var(--accent-glow);
+    }
+
+    /* ═══════════════════════════════════════════════════════════════
+       STATS ROW
+    ═══════════════════════════════════════════════════════════════ */
+    .stats-row {
+      display: flex;
+      gap: 14px;
+      padding: 14px 24px;
+      flex-wrap: wrap;
+    }
+
+    .stat-card {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius);
+      padding: 12px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 120px;
+    }
+
+    .stat-card .label {
+      font-size: 10px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .stat-card .value {
+      font-size: 24px;
+      font-weight: 500;
+      color: var(--text-primary);
+    }
+
+    .stat-card .desc {
+      font-size: 10px;
+      color: var(--text-secondary);
+    }
+
+    /* ═══════════════════════════════════════════════════════════════
+       KANBAN BOARD
+    ═══════════════════════════════════════════════════════════════ */
+    .board-wrap {
+      padding: 16px 24px;
+      overflow-x: auto;
+    }
+
+    .board {
+      display: flex;
+      gap: 16px;
+      min-width: max-content;
+      padding-bottom: 8px;
+    }
+
+    .column {
+      width: 300px;
+      flex-shrink: 0;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      max-height: calc(100vh - 380px);
+      min-height: 200px;
+      transition: box-shadow 0.2s;
+    }
+
+    .column.drag-over {
+      box-shadow: 0 0 0 2px var(--accent), var(--shadow-hover);
+    }
+
+    .col-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border-subtle);
+      border-left: 3px solid var(--col-color, var(--accent));
+      border-radius: var(--radius) var(--radius) 0 0;
+      flex-shrink: 0;
+    }
+
+    .col-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--col-color, var(--accent));
+      flex-shrink: 0;
+    }
+
+    .col-title {
+      background: transparent;
+      border: none;
+      outline: none;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-primary);
+      flex: 1;
+      min-width: 0;
+      cursor: pointer;
+      padding: 2px 4px;
+      border-radius: 4px;
+      transition: background 0.2s;
+    }
+
+    .col-title:focus, .col-title:hover {
+      background: var(--bg-tertiary);
+      cursor: text;
+    }
+
+    .col-count {
+      background: var(--bg-tertiary);
+      color: var(--text-secondary);
+      font-size: 10px;
+      padding: 2px 8px;
+      border-radius: var(--radius-full);
+      flex-shrink: 0;
+    }
+
+    .col-actions {
+      display: flex;
+      gap: 4px;
+    }
+
+    .col-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: var(--text-muted);
+      font-size: 14px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      transition: color 0.15s, background 0.15s;
+      line-height: 1;
+    }
+
+    .col-btn:hover {
+      color: var(--text-primary);
+      background: var(--bg-tertiary);
+    }
+
+    .col-btn.delete:hover {
+      color: var(--col-critical);
+    }
+
+    .col-cards {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 10px 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .col-footer {
+      padding: 8px 10px 12px;
+      flex-shrink: 0;
+    }
+
+    .btn-add-ticket {
+      width: 100%;
+      background: transparent;
+      border: 1px dashed var(--border-default);
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 10px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all 0.2s;
+      letter-spacing: 0.3px;
+    }
+
+    .btn-add-ticket:hover {
+      border-color: var(--accent-dim);
+      color: var(--accent);
+      background: var(--accent-glow);
+    }
+
+    /* ═══════════════════════════════════════════════════════════════
+       TICKET CARD
+    ═══════════════════════════════════════════════════════════════ */
+    .ticket-card {
+      background: var(--bg-glass);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.15s, border-color 0.15s;
+      position: relative;
+      backdrop-filter: blur(8px);
+      border-left: 3px solid var(--col-color, var(--accent));
+    }
+
+    .ticket-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-hover);
+      border-color: var(--border-default);
+    }
+
+    .ticket-card.dragging {
+      opacity: 0.5;
+      transform: rotate(2deg);
+    }
+
+    .ticket-card.done::after {
+      content: '✓';
+      position: absolute;
+      top: 8px;
+      right: 10px;
+      font-size: 11px;
+      color: var(--col-low);
+      background: rgba(74, 222, 128, 0.15);
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .ticket-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .ticket-title {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-primary);
+      line-height: 1.4;
+      flex: 1;
+    }
+
+    .priority-badge {
+      font-size: 9px;
+      padding: 3px 8px;
+      border-radius: var(--radius-full);
+      flex-shrink: 0;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      font-weight: 500;
+      font-family: var(--font-mono);
+    }
+
+    .priority-low { background: rgba(74, 222, 128, 0.15); color: var(--col-low); }
+    .priority-medium { background: rgba(250, 204, 21, 0.15); color: var(--col-medium); }
+    .priority-high { background: rgba(251, 146, 60, 0.15); color: var(--col-high); }
+    .priority-critical { background: rgba(248, 113, 113, 0.15); color: var(--col-critical); }
+
+    .ticket-client {
+      font-size: 10px;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+    }
+
+    .ticket-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .ticket-company {
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+
+    .ticket-date {
+      font-size: 9px;
+      color: var(--text-muted);
+    }
+
+    /* ═══════════════════════════════════════════════════════════════
+       MAP SECTION
+    ═══════════════════════════════════════════════════════════════ */
+    .map-section {
+      padding: 16px 24px 24px;
+    }
+
+    .map-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .map-title {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+    }
+
+    .map-line {
+      flex: 1;
+      height: 1px;
+      background: var(--border-subtle);
+    }
+
+    .map-legend {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+
+    .legend-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    .map-container {
+      width: 100%;
+      height: 42vh;
+      min-height: 280px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border-subtle);
+      overflow: hidden;
+    }
+
+    /* Leaflet overrides */
+    .leaflet-popup-content-wrapper {
+      background: var(--bg-secondary) !important;
+      border: 1px solid var(--border-default) !important;
+      border-radius: var(--radius) !important;
+      box-shadow: var(--shadow) !important;
+      color: var(--text-primary) !important;
+      font-family: var(--font-mono) !important;
+    }
+
+    .leaflet-popup-tip {
+      background: var(--bg-secondary) !important;
+    }
+
+    .leaflet-popup-content {
+      margin: 12px 14px !important;
+      font-size: 11px !important;
+      line-height: 1.6 !important;
+    }
+
+    .map-popup-title {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-primary);
+      margin-bottom: 6px;
+    }
+
+    .map-popup-row {
+      display: flex;
+      gap: 6px;
+      color: var(--text-secondary);
+    }
+
+    .map-popup-label {
+      color: var(--text-muted);
+      min-width: 50px;
+    }
+
+    .map-popup-status {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: var(--radius-full);
+      font-size: 10px;
+      margin-top: 6px;
+    }
+
+    /* ═══════════════════════════════════════════════════════════════
+       MODAL
+    ═══════════════════════════════════════════════════════════════ */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 500;
+      background: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+    }
+
+    .modal-overlay.open {
+      opacity: 1;
+      pointer-events: all;
+    }
+
+    .modal {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-default);
+      border-radius: 14px;
+      width: 100%;
+      max-width: 560px;
+      max-height: 88vh;
+      overflow-y: auto;
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.8);
+      transform: translateY(16px);
+      transition: transform 0.2s;
+    }
+
+    .modal-overlay.open .modal {
+      transform: translateY(0);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px 22px 14px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .modal-header h3 {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-primary);
+    }
+
+    .modal-close {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: var(--text-muted);
+      font-size: 20px;
+      line-height: 1;
+      transition: color 0.15s;
+    }
+
+    .modal-close:hover {
+      color: var(--text-primary);
+    }
+
+    .modal-body {
+      padding: 18px 22px 22px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    .form-grid .full {
+      grid-column: 1 / -1;
+    }
+
+    .form-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .form-field label {
+      font-size: 10px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+    }
+
+    .form-field input,
+    .form-field textarea,
+    .form-field select {
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      width: 100%;
+    }
+
+    .form-field input:focus,
+    .form-field textarea:focus,
+    .form-field select:focus {
+      border-color: var(--accent-dim);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    .form-field input::placeholder,
+    .form-field textarea::placeholder {
+      color: var(--text-muted);
+    }
+
+    .form-field textarea {
+      resize: vertical;
+      min-height: 80px;
+    }
+
+    .form-field select option {
+      background: var(--bg-tertiary);
+    }
+
+    .city-autocomplete {
+      position: relative;
+    }
+
+    .city-suggestions {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      z-index: 600;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      display: none;
+      box-shadow: var(--shadow);
+      max-height: 200px;
+      overflow-y: auto;
+    }
+
+    .city-suggestions.show {
+      display: block;
+    }
+
+    .city-suggestion {
+      padding: 10px 14px;
+      font-size: 11px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: background 0.1s, color 0.1s;
+    }
+
+    .city-suggestion:hover {
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+    }
+
+    .modal-footer {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+      padding: 14px 22px 18px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .btn-cancel {
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      border-radius: var(--radius-sm);
+      padding: 10px 20px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .btn-cancel:hover {
+      border-color: var(--border-default);
+      color: var(--text-primary);
+    }
+
+    .btn-save {
+      background: linear-gradient(135deg, var(--accent), #0077ff);
+      color: #000;
+      border: none;
+      border-radius: var(--radius-sm);
+      padding: 10px 22px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: opacity 0.2s, box-shadow 0.2s;
+    }
+
+    .btn-save:hover {
+      opacity: 0.9;
+      box-shadow: 0 0 20px var(--accent-glow);
+    }
+
+    /* ═══════════════════════════════════════════════════════════════
+       DETAIL PANEL
+    ═══════════════════════════════════════════════════════════════ */
+    .detail-panel {
+      position: fixed;
+      top: 0;
+      right: 0;
+      width: 380px;
+      height: 100vh;
+      z-index: 400;
+      background: var(--bg-secondary);
+      border-left: 1px solid var(--border-default);
+      box-shadow: -8px 0 40px rgba(0, 0, 0, 0.5);
+      display: flex;
+      flex-direction: column;
+      transform: translateX(100%);
+      transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .detail-panel.open {
+      transform: translateX(0);
+    }
+
+    .detail-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px 20px 14px;
+      border-bottom: 1px solid var(--border-subtle);
+      flex-shrink: 0;
+    }
+
+    .detail-header h3 {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-primary);
+    }
+
+    .detail-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .detail-btn {
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 6px 12px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .detail-btn:hover {
+      color: var(--text-primary);
+      border-color: var(--border-default);
+    }
+
+    .detail-btn.delete:hover {
+      color: var(--col-critical);
+      border-color: var(--col-critical);
+    }
+
+    .detail-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px 20px;
+    }
+
+    .detail-section {
+      margin-bottom: 22px;
+    }
+
+    .detail-section-title {
+      font-size: 9px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      margin-bottom: 10px;
+    }
+
+    .detail-row {
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+      margin-bottom: 10px;
+    }
+
+    .detail-label {
+      font-size: 10px;
+      color: var(--text-muted);
+      min-width: 70px;
+      padding-top: 2px;
+    }
+
+    .detail-value {
+      font-size: 11px;
+      color: var(--text-primary);
+      word-break: break-word;
+    }
+
+    .detail-select {
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      outline: none;
+      width: 100%;
+      transition: border-color 0.2s;
+    }
+
+    .detail-select:focus {
+      border-color: var(--accent-dim);
+    }
+
+    .detail-description {
+      font-size: 11px;
+      color: var(--text-secondary);
+      line-height: 1.6;
+      background: var(--bg-tertiary);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+    }
+
+    /* ═══════════════════════════════════════════════════════════════
+       SECTION MODAL
+    ═══════════════════════════════════════════════════════════════ */
+    #sectionModal .modal {
+      max-width: 380px;
+    }
+
+    .color-grid {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .color-swatch {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      cursor: pointer;
+      border: 2px solid transparent;
+      transition: transform 0.15s, border-color 0.15s;
+    }
+
+    .color-swatch:hover {
+      transform: scale(1.15);
+    }
+
+    .color-swatch.selected {
+      border-color: #fff;
+    }
+
+    .custom-color-input {
+      margin-top: 14px;
+      width: 100%;
+      height: 38px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      cursor: pointer;
+      background: var(--bg-tertiary);
+    }
+
+    /* ═══════════════════════════════════════════════════════════════
+       TOAST
+    ═══════════════════════════════════════════════════════════════ */
+    .toast {
+      position: fixed;
+      bottom: 28px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border-default);
+      color: var(--text-primary);
+      font-size: 12px;
+      padding: 10px 24px;
+      border-radius: var(--radius-full);
+      box-shadow: var(--shadow);
+      z-index: 900;
+      opacity: 0;
+      transition: all 0.25s;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* ═══════════════════════════════════════════════════════════════
+       RESPONSIVE
+    ═══════════════════════════════════════════════════════════════ */
+    @media (max-width: 700px) {
+      .nav-stats {
+        display: none;
+      }
+
+      .search-bar {
+        width: 130px;
+      }
+
+      .detail-panel {
+        width: 100vw;
+      }
+
+      .form-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .form-grid .full {
+        grid-column: 1;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ═══════════════════════════════════════════════════════════════
+       NAVBAR
+  ═══════════════════════════════════════════════════════════════ -->
+  <nav class="navbar">
+    <div class="logo">
+      <div class="logo-icon">⚡</div>
+      <input type="text" class="logo-text" id="dashTitle" value="TicketOS" title="Click to rename">
+    </div>
+
+    <div class="nav-stats" id="navStats">
+      <div class="stat-pill">
+        <div class="dot" style="background: var(--col-low)"></div>
+        Low <strong id="countLow">0</strong>
+      </div>
+      <div class="stat-pill">
+        <div class="dot" style="background: var(--col-medium)"></div>
+        Med <strong id="countMed">0</strong>
+      </div>
+      <div class="stat-pill">
+        <div class="dot" style="background: var(--col-high)"></div>
+        High <strong id="countHigh">0</strong>
+      </div>
+      <div class="stat-pill">
+        <div class="dot" style="background: var(--col-critical)"></div>
+        Crit <strong id="countCrit">0</strong>
+      </div>
+    </div>
+
+    <div class="nav-spacer"></div>
+
+    <div class="search-wrap">
+      <span class="search-icon">🔍</span>
+      <input type="text" class="search-bar" id="searchBar" placeholder="Search tickets...">
+    </div>
+
+    <button class="btn-new-section" id="btnNewSection">+ New Section</button>
+  </nav>
+
+  <!-- ═══════════════════════════════════════════════════════════════
+       STATS ROW
+  ═══════════════════════════════════════════════════════════════ -->
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="label">Total Tickets</div>
+      <div class="value" id="statTotal">0</div>
+      <div class="desc">across all sections</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">Resolved Today</div>
+      <div class="value" id="statDone">0</div>
+      <div class="desc">moved to done</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">Active Clients</div>
+      <div class="value" id="statClients">0</div>
+      <div class="desc">unique companies</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">Critical Open</div>
+      <div class="value" id="statCritOpen" style="color: var(--col-critical)">0</div>
+      <div class="desc">need immediate action</div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════
+       KANBAN BOARD
+  ═══════════════════════════════════════════════════════════════ -->
+  <div class="board-wrap">
+    <div class="board" id="board"></div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════
+       MAP SECTION
+  ═══════════════════════════════════════════════════════════════ -->
+  <div class="map-section">
+    <div class="map-header">
+      <div class="map-title">Client World Map</div>
+      <div class="map-line"></div>
+      <div class="map-legend" id="mapLegend"></div>
+    </div>
+    <div class="map-container" id="map"></div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════
+       DETAIL PANEL
+  ═══════════════════════════════════════════════════════════════ -->
+  <div class="detail-panel" id="detailPanel">
+    <div class="detail-header">
+      <h3 id="detailTitle">Ticket Detail</h3>
+      <div class="detail-actions">
+        <button class="detail-btn" id="detailEdit">✏️ Edit</button>
+        <button class="detail-btn delete" id="detailDelete">🗑 Delete</button>
+        <button class="detail-btn" id="detailClose">✕</button>
+      </div>
+    </div>
+    <div class="detail-body" id="detailBody"></div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════
+       TICKET MODAL
+  ═══════════════════════════════════════════════════════════════ -->
+  <div class="modal-overlay" id="ticketModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modalTitle">Add Ticket</h3>
+        <button class="modal-close" id="closeTicketModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid">
+          <div class="form-field">
+            <label>Client Name *</label>
+            <input type="text" id="fClientName" placeholder="John Smith">
+          </div>
+          <div class="form-field">
+            <label>Company Name *</label>
+            <input type="text" id="fCompany" placeholder="Acme Corp">
+          </div>
+          <div class="form-field">
+            <label>Email</label>
+            <input type="email" id="fEmail" placeholder="john@acme.com">
+          </div>
+          <div class="form-field">
+            <label>Phone</label>
+            <input type="text" id="fPhone" placeholder="+1 555 0100">
+          </div>
+          <div class="form-field full">
+            <label>Ticket Title *</label>
+            <input type="text" id="fTitle" placeholder="Brief description of the issue">
+          </div>
+          <div class="form-field full">
+            <label>Description</label>
+            <textarea id="fDesc" placeholder="Detailed description..."></textarea>
+          </div>
+          <div class="form-field">
+            <label>Priority</label>
+            <select id="fPriority">
+              <option value="Low">Low</option>
+              <option value="Medium" selected>Medium</option>
+              <option value="High">High</option>
+              <option value="Critical">Critical</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label>Section</label>
+            <select id="fSection"></select>
+          </div>
+          <div class="form-field full">
+            <label>City (type to search)</label>
+            <div class="city-autocomplete">
+              <input type="text" id="fCity" placeholder="e.g. Mumbai, London, New York" autocomplete="off">
+              <div class="city-suggestions" id="citySuggestions"></div>
+            </div>
+          </div>
+          <div class="form-field">
+            <label>Country</label>
+            <input type="text" id="fCountry" placeholder="India">
+          </div>
+          <div class="form-field">
+            <label>Latitude</label>
+            <input type="number" id="fLat" step="any" placeholder="19.0760">
+          </div>
+          <div class="form-field">
+            <label>Longitude</label>
+            <input type="number" id="fLng" step="any" placeholder="72.8777">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-cancel" id="cancelTicketModal">Cancel</button>
+        <button class="btn-save" id="saveTicket">Save Ticket</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════
+       NEW SECTION MODAL
+  ═══════════════════════════════════════════════════════════════ -->
+  <div class="modal-overlay" id="sectionModal">
+    <div class="modal" style="max-width: 380px">
+      <div class="modal-header">
+        <h3>New Section</h3>
+        <button class="modal-close" id="closeSectionModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-field">
+          <label>Section Name</label>
+          <input type="text" id="fSecName" placeholder="e.g. Escalated">
+        </div>
+        <div class="form-field" style="margin-top: 14px">
+          <label>Section Color</label>
+          <div class="color-grid" id="secColorGrid"></div>
+          <input type="color" id="customColorInput" class="custom-color-input" value="#00d2ff">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-cancel" id="cancelSectionModal">Cancel</button>
+        <button class="btn-save" id="saveSectionBtn">Create Section</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════
+       COLOR MODAL
+  ═══════════════════════════════════════════════════════════════ -->
+  <div class="modal-overlay" id="colorModal">
+    <div class="modal" style="max-width: 320px">
+      <div class="modal-header">
+        <h3>Change Section Color</h3>
+        <button class="modal-close" id="closeColorModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="color-grid" id="colorGrid"></div>
+        <input type="color" id="customColorInput2" class="custom-color-input" value="#00d2ff">
+      </div>
+      <div class="modal-footer">
+        <button class="btn-cancel" id="cancelColorModal">Cancel</button>
+        <button class="btn-save" id="saveColorBtn">Apply</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <!-- ═══════════════════════════════════════════════════════════════
+       LEAFLET JS
+  ═══════════════════════════════════════════════════════════════ -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <script>
+    /* ═══════════════════════════════════════════════════════════════
+       CITY LOOKUP TABLE (60+ cities)
+    ═══════════════════════════════════════════════════════════════ */
+    const CITIES = {
+      "new york": [40.7128, -74.006],
+      "los angeles": [34.0522, -118.2437],
+      "chicago": [41.8781, -87.6298],
+      "houston": [29.7604, -95.3698],
+      "phoenix": [33.4484, -112.074],
+      "philadelphia": [39.9526, -75.1652],
+      "san antonio": [29.4241, -98.4936],
+      "san diego": [32.7157, -117.1611],
+      "dallas": [32.7767, -96.797],
+      "san jose": [37.3382, -121.8863],
+      "austin": [30.2672, -97.7431],
+      "london": [51.5074, -0.1278],
+      "manchester": [53.4808, -2.2426],
+      "birmingham": [52.4862, -1.8904],
+      "paris": [48.8566, 2.3522],
+      "marseille": [43.2965, 5.3698],
+      "lyon": [45.764, 4.8357],
+      "berlin": [52.52, 13.405],
+      "munich": [48.1351, 11.582],
+      "hamburg": [53.5511, 9.9937],
+      "frankfurt": [50.1109, 8.6821],
+      "madrid": [40.4168, -3.7038],
+      "barcelona": [41.3851, 2.1734],
+      "valencia": [39.4699, -0.3763],
+      "rome": [41.9028, 12.4964],
+      "milan": [45.4642, 9.19],
+      "naples": [40.8518, 14.2681],
+      "turin": [45.0703, 7.6869],
+      "amsterdam": [52.3676, 4.9041],
+      "rotterdam": [51.9244, 4.4777],
+      "the hague": [52.0705, 4.3007],
+      "vienna": [48.2082, 16.3738],
+      "zurich": [47.3769, 8.5417],
+      "geneva": [46.2044, 6.1432],
+      "prague": [50.0755, 14.4378],
+      "budapest": [47.4979, 19.0402],
+      "warsaw": [52.2297, 21.0122],
+      "krakow": [50.0647, 19.945],
+      "stockholm": [59.3293, 18.0686],
+      "gothenburg": [57.7089, 11.9746],
+      "oslo": [59.9139, 10.7522],
+      "copenhagen": [55.6761, 12.5683],
+      "helsinki": [60.1699, 24.9384],
+      "dublin": [53.3498, -6.2603],
+      "lisbon": [38.7223, -9.1393],
+      "porto": [41.1579, -8.6291],
+      "athens": [37.9838, 23.7275],
+      "istanbul": [41.0082, 28.9784],
+      "moscow": [55.7558, 37.6173],
+      "saint petersburg": [59.9343, 30.3351],
+      "kiev": [50.4501, 30.5234],
+      "minsk": [53.9045, 27.5615],
+      "tokyo": [35.6762, 139.6503],
+      "osaka": [34.6937, 135.5023],
+      "kyoto": [35.0116, 135.7681],
+      "seoul": [37.5665, 126.978],
+      "beijing": [39.9042, 116.4074],
+      "shanghai": [31.2304, 121.4737],
+      "hong kong": [22.3193, 114.1694],
+      "singapore": [1.3521, 103.8198],
+      "taipei": [25.033, 121.5654],
+      "bangkok": [13.7563, 100.5018],
+      "kuala lumpur": [3.139, 101.6869],
+      "jakarta": [-6.2088, 106.8456],
+      "manila": [14.5995, 120.9842],
+      "ho chi minh city": [10.8231, 106.6297],
+      "hanoi": [21.0285, 105.8542],
+      "mumbai": [19.076, 72.8777],
+      "delhi": [28.6139, 77.209],
+      "bangalore": [12.9716, 77.5946],
+      "chennai": [13.0827, 80.2707],
+      "hyderabad": [17.385, 78.4867],
+      "kolkata": [22.5726, 88.3639],
+      "pune": [18.5204, 73.8567],
+      "jaipur": [26.9124, 75.7873],
+      "sydney": [-33.8688, 151.2093],
+      "melbourne": [-37.8136, 144.9631],
+      "brisbane": [-27.4698, 153.0251],
+      "perth": [-31.9505, 115.8605],
+      "auckland": [-36.8485, 174.7633],
+      "toronto": [43.651, -79.347],
+      "vancouver": [49.2827, -123.1207],
+      "montreal": [45.5017, -73.5673],
+      "calgary": [51.0447, -114.0719],
+      "ottawa": [45.4215, -75.6972],
+      "mexico city": [19.4326, -99.1332],
+      "guadalajara": [20.6597, -103.3496],
+      "monterrey": [25.6866, -100.3161],
+      "sao paulo": [-23.5505, -46.6333],
+      "rio de janeiro": [-22.9068, -43.1729],
+      "brasilia": [-15.826, -47.9218],
+      "buenos aires": [-34.6037, -58.3816],
+      "bogota": [4.711, -74.0721],
+      "lima": [-12.0464, -77.0428],
+      "santiago": [-33.4489, -70.6693],
+      "medellin": [6.2442, -75.5812],
+      "cairo": [30.0444, 31.2357],
+      "lagos": [6.5244, 3.3792],
+      "johannesburg": [-26.2041, 28.0473],
+      "cape town": [-33.9249, 18.4241],
+      "nairobi": [-1.2921, 36.8219],
+      "casablanca": [33.5731, -7.5898],
+      "dubai": [25.2048, 55.2708],
+      "abu dhabi": [24.4539, 54.3773],
+      "riyadh": [24.7136, 46.6753],
+      "tel aviv": [32.0853, 34.7818],
+      "jerusalem": [31.7683, 35.2137],
+      "baku": [40.4093, 49.8671],
+      "tbilisi": [41.7151, 44.8271],
+      "yerevan": [40.1792, 44.4991]
+    };
+
+    /* ═══════════════════════════════════════════════════════════════
+       COLOR PALETTE
+    ═══════════════════════════════════════════════════════════════ */
+    const PALETTE = [
+      '#00d2ff', '#4ade80', '#facc15', '#fb923c', '#f87171',
+      '#a78bfa', '#38bdf8', '#f472b6', '#34d399', '#e879f9',
+      '#fbbf24', '#60a5fa', '#f43f5e', '#10b981', '#8b5cf6', '#06b6d4'
+    ];
+
+    /* ═══════════════════════════════════════════════════════════════
+       STATE MANAGEMENT
+    ═══════════════════════════════════════════════════════════════ */
+    let state = {
+      sections: [],
+      tickets: [],
+      editingTicketId: null,
+      colorTargetId: null,
+      viewingTicketId: null
+    };
+
+    function generateId() {
+      return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    }
+
+    function getToday() {
+      return new Date().toISOString().slice(0, 10);
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem('ticketos_v3');
+        if (raw) {
+          state = JSON.parse(raw);
+          return;
+        }
+      } catch (e) {
+        console.warn('Failed to load state:', e);
+      }
+      // Seed data
+      state.sections = [
+        { id: generateId(), name: 'Ticket Received', color: '#f87171' },
+        { id: generateId(), name: 'Under Process', color: '#facc15' },
+        { id: generateId(), name: 'In Review', color: '#38bdf8' },
+        { id: generateId(), name: 'Done', color: '#4ade80' }
+      ];
+      
+      const [s0, s1, s2, s3] = state.sections.map(s => s.id);
+      
+      state.tickets = [
+        {
+          id: generateId(),
+          clientName: 'Priya Sharma',
+          company: 'Infosys Ltd',
+          email: 'priya@infosys.com',
+          phone: '+91 98765 43210',
+          title: 'API Integration Failure',
+          desc: 'REST API endpoint returning 502 on production environment.',
+          priority: 'Critical',
+          sectionId: s0,
+          city: 'Mumbai',
+          country: 'India',
+          lat: 19.076,
+          lng: 72.8777,
+          dateRaised: getToday(),
+          doneDate: null
+        },
+        {
+          id: generateId(),
+          clientName: 'James Mercer',
+          company: 'BlueSky Analytics',
+          email: 'james@bluesky.io',
+          phone: '+1 212 555 0199',
+          title: 'Dashboard data lag',
+          desc: 'Metrics delayed by 15 minutes during peak hours.',
+          priority: 'High',
+          sectionId: s1,
+          city: 'New York',
+          country: 'USA',
+          lat: 40.7128,
+          lng: -74.006,
+          dateRaised: getToday(),
+          doneDate: null
+        },
+        {
+          id: generateId(),
+          clientName: 'Aiko Tanaka',
+          company: 'Nexgen Japan',
+          email: 'aiko@nexgen.jp',
+          phone: '+81 3-1234-5678',
+          title: 'SSO login broken',
+          desc: 'SAML callback returning 403 after recent update.',
+          priority: 'Critical',
+          sectionId: s1,
+          city: 'Tokyo',
+          country: 'Japan',
+          lat: 35.6762,
+          lng: 139.6503,
+          dateRaised: getToday(),
+          doneDate: null
+        },
+        {
+          id: generateId(),
+          clientName: 'Lucas Müller',
+          company: 'EuroTech GmbH',
+          email: 'lucas@eurotech.de',
+          phone: '+49 30 12345678',
+          title: 'Report export timeout',
+          desc: 'PDF export hangs for datasets larger than 10k rows.',
+          priority: 'Medium',
+          sectionId: s2,
+          city: 'Berlin',
+          country: 'Germany',
+          lat: 52.52,
+          lng: 13.405,
+          dateRaised: getToday(),
+          doneDate: null
+        },
+        {
+          id: generateId(),
+          clientName: 'Fatima Al-Rashid',
+          company: 'Gulf Solutions',
+          email: 'fatima@gulf.ae',
+          phone: '+971 50 123 4567',
+          title: 'User provisioning delay',
+          desc: 'New accounts taking 2+ hours to activate.',
+          priority: 'Low',
+          sectionId: s3,
+          city: 'Dubai',
+          country: 'UAE',
+          lat: 25.2048,
+          lng: 55.2708,
+          dateRaised: getToday(),
+          doneDate: getToday()
+        }
+      ];
+    }
+
+    function saveState() {
+      localStorage.setItem('ticketos_v3', JSON.stringify(state));
+    }
+
+    /* ═══════════════════════════════════════════════════════════════
+       KANBAN RENDERING
+    ═══════════════════════════════════════════════════════════════ */
+    let dragTicketId = null;
+    let dragSourceColId = null;
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function isDone(ticket) {
+      const doneSection = state.sections.find(s => s.name.toLowerCase() === 'done');
+      return doneSection && ticket.sectionId === doneSection.id;
+    }
+
+    function renderBoard() {
+      const board = document.getElementById('board');
+      const query = document.getElementById('searchBar').value.toLowerCase();
+      
+      board.innerHTML = '';
+      
+      state.sections.forEach(section => {
+        let tickets = state.tickets.filter(t => t.sectionId === section.id);
+        
+        if (query) {
+          tickets = tickets.filter(t =>
+            t.title.toLowerCase().includes(query) ||
+            t.clientName.toLowerCase().includes(query) ||
+            t.company.toLowerCase().includes(query) ||
+            t.city.toLowerCase().includes(query)
+          );
+        }
+        
+        const column = document.createElement('div');
+        column.className = 'column';
+        column.dataset.secId = section.id;
+        column.style.setProperty('--col-color', section.color);
+        
+        column.innerHTML = `
+          <div class="col-header" style="border-left-color: ${section.color}">
+            <div class="col-dot" style="background: ${section.color}"></div>
+            <input class="col-title" value="${escapeHtml(section.name)}" data-sec-id="${section.id}" title="Click to rename">
+            <span class="col-count">${tickets.length}</span>
+            <div class="col-actions">
+              <button class="col-btn" data-color="${section.id}" title="Change color">🎨</button>
+              <button class="col-btn delete" data-delete="${section.id}" title="Delete section">✕</button>
+            </div>
+          </div>
+          <div class="col-cards" data-sec-id="${section.id}"></div>
+          <div class="col-footer">
+            <button class="btn-add-ticket" data-add-to="${section.id}">+ Add Ticket</button>
+          </div>
+        `;
+        
+        board.appendChild(column);
+        
+        const cardsContainer = column.querySelector('.col-cards');
+        tickets.forEach(ticket => {
+          cardsContainer.appendChild(createTicketCard(ticket, section));
+        });
+        
+        setupColumnDrop(cardsContainer, section.id);
+      });
+      
+      updateStats();
+      updateMap();
+      updateMapLegend();
+    }
+
+    function createTicketCard(ticket, section) {
+      const card = document.createElement('div');
+      card.className = 'ticket-card' + (isDone(ticket) ? ' done' : '');
+      card.dataset.ticketId = ticket.id;
+      card.style.setProperty('--col-color', section.color);
+      card.draggable = true;
+      
+      card.innerHTML = `
+        <div class="ticket-header">
+          <div class="ticket-title">${escapeHtml(ticket.title)}</div>
+          <span class="priority-badge priority-${ticket.priority.toLowerCase()}">${ticket.priority}</span>
+        </div>
+        <div class="ticket-client">👤 ${escapeHtml(ticket.clientName)}</div>
+        <div class="ticket-meta">
+          <div class="ticket-company">🏢 ${escapeHtml(ticket.company)}</div>
+          <div class="ticket-date">${ticket.dateRaised}</div>
+        </div>
+      `;
+      
+      card.addEventListener('click', () => openDetailPanel(ticket.id));
+      
+      card.addEventListener('dragstart', (e) => {
+        dragTicketId = ticket.id;
+        dragSourceColId = section.id;
+        card.classList.add('dragging');
+        e.dataTransfer.effectAllowed = 'move';
+      });
+      
+      card.addEventListener('dragend', () => {
+        card.classList.remove('dragging');
+      });
+      
+      return card;
+    }
+
+    function setupColumnDrop(cardsContainer, sectionId) {
+      cardsContainer.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        cardsContainer.closest('.column').classList.add('drag-over');
+      });
+      
+      cardsContainer.addEventListener('dragleave', () => {
+        cardsContainer.closest('.column').classList.remove('drag-over');
+      });
+      
+      cardsContainer.addEventListener('drop', (e) => {
+        e.preventDefault();
+        cardsContainer.closest('.column').classList.remove('drag-over');
+        
+        if (!dragTicketId || dragSourceColId === sectionId) return;
+        
+        const ticket = state.tickets.find(t => t.id === dragTicketId);
+        if (!ticket) return;
+        
+        ticket.sectionId = sectionId;
+        
+        const doneSection = state.sections.find(s => s.name.toLowerCase() === 'done');
+        if (doneSection && sectionId === doneSection.id && !ticket.doneDate) {
+          ticket.doneDate = getToday();
+        } else if (doneSection && sectionId !== doneSection.id) {
+          ticket.doneDate = null;
+        }
+        
+        dragTicketId = null;
+        dragSourceColId = null;
+        
+        saveState();
+        renderBoard();
+        showToast('Ticket moved ✓');
+      });
+    }
+
+    /* ═══════════════════════════════════════════════════════════════
+       STATS UPDATE
+    ═══════════════════════════════════════════════════════════════ */
+    function updateStats() {
+      const tickets = state.tickets;
+      
+      document.getElementById('statTotal').textContent = tickets.length;
+      
+      const doneToday = tickets.filter(t => t.doneDate === getToday()).length;
+      document.getElementById('statDone').textContent = doneToday;
+      
+      const uniqueCompanies = new Set(tickets.map(t => t.company)).size;
+      document.getElementById('statClients').textContent = uniqueCompanies;
+      
+      const doneSection = state.sections.find(s => s.name.toLowerCase() === 'done');
+      const criticalOpen = tickets.filter(t => 
+        t.priority === 'Critical' && !(doneSection && t.sectionId === doneSection.id)
+      ).length;
+      document.getElementById('statCritOpen').textContent = criticalOpen;
+      
+      document.getElementById('countLow').textContent = tickets.filter(t => t.priority === 'Low').length;
+      document.getElementById('countMed').textContent = tickets.filter(t => t.priority === 'Medium').length;
+      document.getElementById('countHigh').textContent = tickets.filter(t => t.priority === 'High').length;
+      document.getElementById('countCrit').textContent = tickets.filter(t => t.priority === 'Critical').length;
+    }
+
+    /* ═══════════════════════════════════════════════════════════════
+       MAP FUNCTIONALITY
+    ═══════════════════════════════════════════════════════════════ */
+    let map;
+    let mapMarkers = [];
+
+    function initMap() {
+      map = L.map('map', {
+        zoomControl: true,
+        attributionControl: false
+      }).setView([20, 0], 2);
+      
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; CartoDB',
+        subdomains: 'abcd',
+        maxZoom: 19
+      }).addTo(map);
+    }
+
+    function updateMap() {
+      if (!map) return;
+      
+      mapMarkers.forEach(marker => marker.remove());
+      mapMarkers = [];
+      
+      state.tickets.forEach(ticket => {
+        if (!ticket.lat || !ticket.lng) return;
+        
+        const section = state.sections.find(s => s.id === ticket.sectionId);
+        const color = section ? section.color : '#00d2ff';
+        
+        const icon = L.divIcon({
+          className: '',
+          html: `<div style="width:14px;height:14px;border-radius:50%;background:${color};border:2px solid rgba(255,255,255,0.35);box-shadow:0 0 10px ${color}88;transition:transform 0.2s"></div>`,
+          iconSize: [14, 14],
+          iconAnchor: [7, 7]
+        });
+        
+        const marker = L.marker([ticket.lat, ticket.lng], { icon });
+        
+        const popupContent = `
+          <div class="map-popup-title">${escapeHtml(ticket.title)}</div>
+          <div class="map-popup-row"><span class="map-popup-label">Client</span>${escapeHtml(ticket.clientName)}</div>
+          <div class="map-popup-row"><span class="map-popup-label">Company</span>${escapeHtml(ticket.company)}</div>
+          <div class="map-popup-row"><span class="map-popup-label">Location</span>${escapeHtml(ticket.city)}, ${escapeHtml(ticket.country)}</div>
+          <div class="map-popup-row"><span class="map-popup-label">Phone</span>${escapeHtml(ticket.phone)}</div>
+          <div class="map-popup-row"><span class="map-popup-label">Email</span>${escapeHtml(ticket.email)}</div>
+          <div>
+            <span class="map-popup-status priority-badge priority-${ticket.priority.toLowerCase()}">${ticket.priority}</span>
+            <span class="map-popup-status" style="background:${color}22;color:${color};margin-left:4px">${section ? section.name : 'Unknown'}</span>
+          </div>
+        `;
+        
+        marker.bindPopup(popupContent);
+        marker.on('mouseover', function() {
+          this.openPopup();
+        });
+        
+        marker.addTo(map);
+        mapMarkers.push(marker);
+      });
+    }
+
+    function updateMapLegend() {
+      const legend = document.getElementById('mapLegend');
+      legend.innerHTML = state.sections.map(section => {
+        const count = state.tickets.filter(t => 
+          t.sectionId === section.id && t.lat && t.lng
+        ).length;
+        
+        return `
+          <div class="legend-item">
+            <div class="legend-dot" style="background: ${section.color}"></div>
+            ${escapeHtml(section.name)} (${count})
+          </div>
+        `;
+      }).join('');
+    }
+
+    /* ═══════════════════════════════════════════════════════════════
+       DETAIL PANEL
+    ═══════════════════════════════════════════════════════════════ */
+    function openDetailPanel(ticketId) {
+      const ticket = state.tickets.find(t => t.id === ticketId);
+      if (!ticket) return;
+      
+      state.viewingTicketId = ticketId;
+      
+      const section = state.sections.find(s => s.id === ticket.sectionId);
+      const panel = document.getElementById('detailPanel');
+      
+      document.getElementById('detailTitle').textContent = ticket.title;
+      
+      const sectionOptions = state.sections.map(s => 
+        `<option value="${s.id}" ${s.id === ticket.sectionId ? 'selected' : ''}>${escapeHtml(s.name)}</option>`
+      ).join('');
+      
+      document.getElementById('detailBody').innerHTML = `
+        <div class="detail-section">
+          <div class="detail-section-title">Move to Section</div>
+          <select class="detail-select" id="detailSectionSel">${sectionOptions}</select>
+        </div>
+        
+        <div class="detail-section">
+          <div class="detail-section-title">Client Info</div>
+          <div class="detail-row">
+            <span class="detail-label">Name</span>
+            <span class="detail-value">${escapeHtml(ticket.clientName)}</span>
+          </div>
+          <div class="detail-row">
+            <span class="detail-label">Company</span>
+            <span class="detail-value">${escapeHtml(ticket.company)}</span>
+          </div>
+          <div class="detail-row">
+            <span class="detail-label">Email</span>
+            <span class="detail-value">${escapeHtml(ticket.email)}</span>
+          </div>
+          <div class="detail-row">
+            <span class="detail-label">Phone</span>
+            <span class="detail-value">${escapeHtml(ticket.phone)}</span>
+          </div>
+          <div class="detail-row">
+            <span class="detail-label">Location</span>
+            <span class="detail-value">${escapeHtml(ticket.city)}, ${escapeHtml(ticket.country)}</span>
+          </div>
+        </div>
+        
+        <div class="detail-section">
+          <div class="detail-section-title">Ticket Info</div>
+          <div class="detail-row">
+            <span class="detail-label">Priority</span>
+            <span class="detail-value">
+              <span class="priority-badge priority-${ticket.priority.toLowerCase()}">${ticket.priority}</span>
+            </span>
+          </div>
+          <div class="detail-row">
+            <span class="detail-label">Status</span>
+            <span class="detail-value" style="color: ${section ? section.color : 'var(--accent)'}">${section ? section.name : '—'}</span>
+          </div>
+          <div class="detail-row">
+            <span class="detail-label">Date</span>
+            <span class="detail-value">${ticket.dateRaised}</span>
+          </div>
+          <div class="detail-row">
+            <span class="detail-label">Coords</span>
+            <span class="detail-value">${ticket.lat}, ${ticket.lng}</span>
+          </div>
+        </div>
+        
+        <div class="detail-section">
+          <div class="detail-section-title">Description</div>
+          <div class="detail-description">${escapeHtml(ticket.desc) || 'No description provided.'}</div>
+        </div>
+      `;
+      
+      document.getElementById('detailSectionSel').addEventListener('change', (e) => {
+        const ticketToUpdate = state.tickets.find(t => t.id === state.viewingTicketId);
+        if (!ticketToUpdate) return;
+        
+        ticketToUpdate.sectionId = e.target.value;
+        
+        const doneSection = state.sections.find(s => s.name.toLowerCase() === 'done');
+        if (doneSection && e.target.value === doneSection.id && !ticketToUpdate.doneDate) {
+          ticketToUpdate.doneDate = getToday();
+        } else if (doneSection && e.target.value !== doneSection.id) {
+          ticketToUpdate.doneDate = null;
+        }
+        
+        saveState();
+        renderBoard();
+        showToast('Section updated ✓');
+      });
+      
+      panel.classList.add('open');
+    }
+
+    function closeDetailPanel() {
+      document.getElementById('detailPanel').classList.remove('open');
+      state.viewingTicketId = null;
+    }
+
+    /* ═══════════════════════════════════════════════════════════════
+       TICKET MODAL
+    ═══════════════════════════════════════════════════════════════ */
+    function openTicketModal(sectionId, editId) {
+      state.editingTicketId = editId || null;
+      
+      const modal = document.getElementById('ticketModal');
+      const ticket = editId ? state.tickets.find(t => t.id === editId) : null;
+      
+      document.getElementById('modalTitle').textContent = editId ? 'Edit Ticket' : 'Add Ticket';
+      
+      document.getElementById('fClientName').value = ticket?.clientName || '';
+      document.getElementById('fCompany').value = ticket?.company || '';
+      document.getElementById('fEmail').value = ticket?.email || '';
+      document.getElementById('fPhone').value = ticket?.phone || '';
+      document.getElementById('fTitle').value = ticket?.title || '';
+      document.getElementById('fDesc').value = ticket?.desc || '';
+      document.getElementById('fPriority').value = ticket?.priority || 'Medium';
+      document.getElementById('fCity').value = ticket?.city || '';
+      document.getElementById('fCountry').value = ticket?.country || '';
+      document.getElementById('fLat').value = ticket?.lat || '';
+      document.getElementById('fLng').value = ticket?.lng || '';
+      
+      const sectionSelect = document.getElementById('fSection');
+      sectionSelect.innerHTML = state.sections.map(s => 
+        `<option value="${s.id}" ${s.id === (ticket?.sectionId || sectionId) ? 'selected' : ''}>${escapeHtml(s.name)}</option>`
+      ).join('');
+      
+      modal.classList.add('open');
+    }
+
+    function saveTicket() {
+      const title = document.getElementById('fTitle').value.trim();
+      const clientName = document.getElementById('fClientName').value.trim();
+      const company = document.getElementById('fCompany').value.trim();
+      
+      if (!title || !clientName || !company) {
+        showToast('⚠ Title, Client Name & Company required');
+        return;
+      }
+      
+      const sectionId = document.getElementById('fSection').value;
+      const doneSection = state.sections.find(s => s.name.toLowerCase() === 'done');
+      const isDoneSection = doneSection && sectionId === doneSection.id;
+      
+      const ticketData = {
+        clientName,
+        company,
+        email: document.getElementById('fEmail').value.trim(),
+        phone: document.getElementById('fPhone').value.trim(),
+        title,
+        desc: document.getElementById('fDesc').value.trim(),
+        priority: document.getElementById('fPriority').value,
+        sectionId: sectionId,
+        city: document.getElementById('fCity').value.trim(),
+        country: document.getElementById('fCountry').value.trim(),
+        lat: parseFloat(document.getElementById('fLat').value) || null,
+        lng: parseFloat(document.getElementById('fLng').value) || null
+      };
+      
+      if (state.editingTicketId) {
+        const index = state.tickets.findIndex(t => t.id === state.editingTicketId);
+        if (index > -1) {
+          ticketData.id = state.editingTicketId;
+          ticketData.dateRaised = state.tickets[index].dateRaised;
+          ticketData.doneDate = isDoneSection ? (state.tickets[index].doneDate || getToday()) : null;
+          state.tickets[index] = ticketData;
+        }
+      } else {
+        ticketData.id = generateId();
+        ticketData.dateRaised = getToday();
+        ticketData.doneDate = isDoneSection ? getToday() : null;
+        state.tickets.push(ticketData);
+      }
+      
+      closeModal('ticketModal');
+      saveState();
+      renderBoard();
+      showToast(state.editingTicketId ? 'Ticket updated ✓' : 'Ticket added ✓');
+    }
+
+    /* ═══════════════════════════════════════════════════════════════
+       SECTION MODAL
+    ═══════════════════════════════════════════════════════════════ */
+    let selectedColor = PALETTE[0];
+
+    function buildColorGrid(gridId, customId, onPick) {
+      const grid = document.getElementById(gridId);
+      grid.innerHTML = '';
+      
+      PALETTE.forEach(color => {
+        const swatch = document.createElement('div');
+        swatch.className = 'color-swatch';
+        swatch.style.background = color;
+        swatch.addEventListener('click', () => {
+          grid.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('selected'));
+          swatch.classList.add('selected');
+          document.getElementById(customId).value = color;
+          onPick(color);
+        });
+        grid.appendChild(swatch);
+      });
+      
+      document.getElementById(customId).addEventListener('input', e => onPick(e.target.value));
+    }
+
+    function openSectionModal() {
+      selectedColor = PALETTE[Math.floor(Math.random() * PALETTE.length)];
+      document.getElementById('fSecName').value = '';
+      
+      buildColorGrid('secColorGrid', 'customColorInput', c => selectedColor = c);
+      document.getElementById('customColorInput').value = selectedColor;
+      
+      document.getElementById('sectionModal').classList.add('open');
+    }
+
+    function saveSection() {
+      const name = document.getElementById('fSecName').value.trim();
+      
+      if (!name) {
+        showToast('⚠ Section name required');
+        return;
+      }
+      
+      state.sections.push({
+        id: generateId(),
+        name: name,
+        color: selectedColor
+      });
+      
+      closeModal('sectionModal');
+      saveState();
+      renderBoard();
+      showToast('Section created ✓');
+    }
+
+    /* ═══════════════════════════════════════════════════════════════
+       COLOR MODAL
+    ═══════════════════════════════════════════════════════════════ */
+    let selectedColor2 = '#00d2ff';
+
+    function openColorModal(sectionId) {
+      state.colorTargetId = sectionId;
+      const section = state.sections.find(s => s.id === sectionId);
+      
+      selectedColor2 = section?.color || '#00d2ff';
+      document.getElementById('customColorInput2').value = selectedColor2;
+      
+      buildColorGrid('colorGrid', 'customColorInput2', c => selectedColor2 = c);
+      
+      document.getElementById('colorModal').classList.add('open');
+    }
+
+    function saveColor() {
+      const section = state.sections.find(s => s.id === state.colorTargetId);
+      if (section) {
+        section.color = selectedColor2;
+      }
+      
+      closeModal('colorModal');
+      saveState();
+      renderBoard();
+      showToast('Color updated ✓');
+    }
+
+    /* ═══════════════════════════════════════════════════════════════
+       HELPERS
+    ═══════════════════════════════════════════════════════════════ */
+    function closeModal(id) {
+      document.getElementById(id).classList.remove('open');
+    }
+
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      toast.textContent = message;
+      toast.classList.add('show');
+      
+      clearTimeout(toast._timeout);
+      toast._timeout = setTimeout(() => {
+        toast.classList.remove('show');
+      }, 2500);
+    }
+
+    /* ═══════════════════════════════════════════════════════════════
+       CITY AUTOCOMPLETE
+    ═══════════════════════════════════════════════════════════════ */
+    const cityInput = document.getElementById('fCity');
+    const citySuggestions = document.getElementById('citySuggestions');
+
+    cityInput.addEventListener('input', function() {
+      const value = this.value.toLowerCase().trim();
+      
+      if (value.length < 2) {
+        citySuggestions.classList.remove('show');
+        return;
+      }
+      
+      const matches = Object.keys(CITIES)
+        .filter(city => city.startsWith(value))
+        .slice(0, 8);
+      
+      if (matches.length === 0) {
+        citySuggestions.classList.remove('show');
+        return;
+      }
+      
+      citySuggestions.innerHTML = matches.map(city => 
+        `<div class="city-suggestion" data-city="${city}">${city.replace(/\b\w/g, l => l.toUpperCase())}</div>`
+      ).join('');
+      
+      citySuggestions.classList.add('show');
+    });
+
+    citySuggestions.addEventListener('click', e => {
+      const item = e.target.closest('.city-suggestion');
+      if (!item) return;
+      
+      const cityKey = item.dataset.city;
+      const [lat, lng] = CITIES[cityKey];
+      
+      cityInput.value = cityKey.replace(/\b\w/g, l => l.toUpperCase());
+      document.getElementById('fLat').value = lat;
+      document.getElementById('fLng').value = lng;
+      
+      citySuggestions.classList.remove('show');
+    });
+
+    document.addEventListener('click', e => {
+      if (!e.target.closest('.city-autocomplete')) {
+        citySuggestions.classList.remove('show');
+      }
+    });
+
+    /* ═══════════════════════════════════════════════════════════════
+       EVENT LISTENERS
+    ═══════════════════════════════════════════════════════════════ */
+    document.getElementById('board').addEventListener('click', e => {
+      const addBtn = e.target.closest('[data-add-to]');
+      if (addBtn) {
+        openTicketModal(addBtn.dataset.addTo);
+        return;
+      }
+      
+      const deleteBtn = e.target.closest('[data-delete]');
+      if (deleteBtn) {
+        const sectionId = deleteBtn.dataset.delete;
+        const section = state.sections.find(s => s.id === sectionId);
+        const count = state.tickets.filter(t => t.sectionId === sectionId).length;
+        
+        if (count > 0 && !confirm(`Delete section "${section?.name}"? It has ${count} ticket(s).`)) return;
+        if (count === 0 && !confirm(`Delete section "${section?.name}"?`)) return;
+        
+        state.tickets = state.tickets.filter(t => t.sectionId !== sectionId);
+        state.sections = state.sections.filter(s => s.id !== sectionId);
+        
+        saveState();
+        renderBoard();
+        showToast('Section deleted');
+        return;
+      }
+      
+      const colorBtn = e.target.closest('[data-color]');
+      if (colorBtn) {
+        openColorModal(colorBtn.dataset.color);
+        return;
+      }
+    });
+
+    document.getElementById('board').addEventListener('change', e => {
+      const titleInput = e.target.closest('.col-title');
+      if (titleInput) {
+        const section = state.sections.find(s => s.id === titleInput.dataset.secId);
+        if (section) {
+          section.name = titleInput.value;
+          saveState();
+          renderBoard();
+        }
+      }
+    });
+
+    document.getElementById('btnNewSection').addEventListener('click', openSectionModal);
+    document.getElementById('saveTicket').addEventListener('click', saveTicket);
+    document.getElementById('saveSectionBtn').addEventListener('click', saveSection);
+    document.getElementById('saveColorBtn').addEventListener('click', saveColor);
+
+    document.getElementById('closeTicketModal').addEventListener('click', () => closeModal('ticketModal'));
+    document.getElementById('cancelTicketModal').addEventListener('click', () => closeModal('ticketModal'));
+    document.getElementById('closeSectionModal').addEventListener('click', () => closeModal('sectionModal'));
+    document.getElementById('cancelSectionModal').addEventListener('click', () => closeModal('sectionModal'));
+    document.getElementById('closeColorModal').addEventListener('click', () => closeModal('colorModal'));
+    document.getElementById('cancelColorModal').addEventListener('click', () => closeModal('colorModal'));
+
+    document.getElementById('detailClose').addEventListener('click', closeDetailPanel);
+
+    document.getElementById('detailDelete').addEventListener('click', () => {
+      if (!state.viewingTicketId || !confirm('Delete this ticket?')) return;
+      
+      state.tickets = state.tickets.filter(t => t.id !== state.viewingTicketId);
+      closeDetailPanel();
+      saveState();
+      renderBoard();
+      showToast('Ticket deleted');
+    });
+
+    document.getElementById('detailEdit').addEventListener('click', () => {
+      if (!state.viewingTicketId) return;
+      
+      const ticket = state.tickets.find(t => t.id === state.viewingTicketId);
+      openTicketModal(ticket?.sectionId, state.viewingTicketId);
+      closeDetailPanel();
+    });
+
+    document.getElementById('searchBar').addEventListener('input', renderBoard);
+
+    document.querySelectorAll('.modal-overlay').forEach(overlay => {
+      overlay.addEventListener('click', e => {
+        if (e.target === overlay) {
+          overlay.classList.remove('open');
+        }
+      });
+    });
+
+    document.getElementById('dashTitle').addEventListener('change', e => {
+      localStorage.setItem('ticketos_dashboard_title', e.target.value);
+    });
+
+    /* ═══════════════════════════════════════════════════════════════
+       INITIALIZATION
+    ═══════════════════════════════════════════════════════════════ */
+    loadState();
+    
+    const savedTitle = localStorage.getItem('ticketos_dashboard_title');
+    if (savedTitle) {
+      document.getElementById('dashTitle').value = savedTitle;
+    }
+    
+    renderBoard();
+    initMap();
+    updateMap();
+    updateMapLegend();
+  </script>
+</body>
+</html>
